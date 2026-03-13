@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>留学通 · AI智能客服</title>
+  <meta name="description" content="基于RAG+LLM+Agent的留学跨境支付智能咨询系统" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-card: #1c2128;
+      --bg-input: #21262d;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --accent-glow: rgba(88, 166, 255, 0.15);
+      --accent-2: #3fb950;
+      --accent-3: #d2a8ff;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --text-muted: #6e7681;
+      --user-bubble: #1f6feb;
+      --bot-bubble: #1c2128;
+      --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ─── Header ─── */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 24px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      position: relative;
+      z-index: 10;
+    }
+
+    .logo {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, #58a6ff, #3fb950);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 20px rgba(88,166,255,0.3);
+      flex-shrink: 0;
+    }
+
+    .header-info h1 {
+      font-size: 16px;
+      font-weight: 600;
+      background: linear-gradient(90deg, #58a6ff, #3fb950);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header-info p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      background: var(--accent-2);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(63,185,80,0.4); }
+      50% { opacity: 0.8; box-shadow: 0 0 0 5px rgba(63,185,80,0); }
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      margin-left: 12px;
+    }
+
+    .header-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .header-btn:hover {
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    /* ─── Main Layout ─── */
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ─── Sidebar ─── */
+    .sidebar {
+      width: 260px;
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .sidebar-title {
+      padding: 16px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .quick-questions {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .quick-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+      line-height: 1.4;
+      font-family: inherit;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .quick-btn::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: linear-gradient(180deg, #58a6ff, #3fb950);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .quick-btn:hover {
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border-color: var(--accent);
+      transform: translateX(2px);
+    }
+
+    .quick-btn:hover::before { opacity: 1; }
+
+    .sidebar-section {
+      border-top: 1px solid var(--border);
+      padding: 12px;
+    }
+
+    .sidebar-section h3 {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    .tech-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .badge {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+    }
+
+    /* ─── Chat Area ─── */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    .messages::-webkit-scrollbar { width: 4px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* Welcome screen */
+    .welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      text-align: center;
+      padding: 48px 24px;
+    }
+
+    .welcome-icon {
+      font-size: 56px;
+      margin-bottom: 20px;
+      filter: drop-shadow(0 0 20px rgba(88,166,255,0.4));
+    }
+
+    .welcome h2 {
+      font-size: 24px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #58a6ff, #3fb950);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 10px;
+    }
+
+    .welcome p {
+      color: var(--text-secondary);
+      font-size: 15px;
+      max-width: 420px;
+      line-height: 1.7;
+    }
+
+    /* Message bubbles */
+    .message {
+      display: flex;
+      gap: 10px;
+      max-width: 80%;
+      animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .message.bot { align-self: flex-start; }
+
+    .avatar {
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .avatar.user { background: var(--user-bubble); }
+    .avatar.bot { background: linear-gradient(135deg, #58a6ff22, #3fb95022); border: 1px solid var(--border); }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.65;
+      max-width: 100%;
+      word-break: break-word;
+    }
+
+    .message.user .bubble {
+      background: var(--user-bubble);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.bot .bubble {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-bottom-left-radius: 4px;
+    }
+
+    /* Intent tag */
+    .intent-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--accent-glow);
+      border: 1px solid rgba(88,166,255,0.3);
+      color: var(--accent);
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 500;
+      margin-bottom: 10px;
+    }
+
+    /* Sources panel */
+    .sources-panel {
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    .sources-title {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .source-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-bottom: 5px;
+      font-size: 12px;
+    }
+
+    .source-name {
+      color: var(--accent);
+      font-weight: 500;
+      margin-bottom: 2px;
+    }
+
+    .source-preview {
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Steps panel */
+    .steps-panel {
+      margin-top: 10px;
+    }
+
+    details summary {
+      cursor: pointer;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      user-select: none;
+      padding: 5px 0;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    details summary::before { content: '▶'; font-size: 9px; transition: transform 0.2s; }
+    details[open] summary::before { transform: rotate(90deg); }
+
+    .step-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 6px;
+      font-size: 12px;
+    }
+
+    .step-tool {
+      color: var(--accent-3);
+      font-family: monospace;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .step-input {
+      color: var(--text-secondary);
+      font-size: 11px;
+      margin-bottom: 3px;
+    }
+
+    .step-output {
+      color: var(--text-muted);
+      font-size: 11px;
+      font-style: italic;
+    }
+
+    /* Typing indicator */
+    .typing {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 14px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      border-bottom-left-radius: 4px;
+      width: fit-content;
+    }
+
+    .typing-dot {
+      width: 6px; height: 6px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      animation: typing 1.2s infinite;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typing {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-5px); opacity: 1; }
+    }
+
+    /* ─── Input Area ─── */
+    .input-area {
+      padding: 16px 24px 20px;
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border);
+    }
+
+    .input-wrapper {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 10px 10px 16px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input-wrapper:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    #user-input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+      max-height: 120px;
+      min-height: 24px;
+      line-height: 1.6;
+    }
+
+    #user-input::placeholder { color: var(--text-muted); }
+
+    .send-btn {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, #58a6ff, #3fb950);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s;
+      color: white;
+      font-size: 16px;
+    }
+
+    .send-btn:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(88,166,255,0.4); }
+    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .input-hint {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-top: 8px;
+    }
+
+    /* Error state */
+    .error-bubble {
+      background: rgba(248, 81, 73, 0.1);
+      border-color: rgba(248, 81, 73, 0.3);
+      color: #f85149;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="logo">🎓</div>
+  <div class="header-info">
+    <h1>留学通 · AI 智能客服</h1>
+    <p>跨境支付咨询 · RAG + LLM + ReAct Agent</p>
+  </div>
+  <div class="status-dot" id="status-dot" title="系统就绪"></div>
+  <div class="header-actions">
+    <button class="header-btn" onclick="clearHistory()">🗑 清空对话</button>
+    <button class="header-btn" onclick="buildKB()">🔄 重建知识库</button>
+  </div>
+</div>
+
+<div class="main">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-title">💬 快捷问题</div>
+    <div class="quick-questions">
+      <button class="quick-btn" onclick="quickAsk('银行电汇需要什么材料？流程是什么？')">🏦 银行电汇办理流程</button>
+      <button class="quick-btn" onclick="quickAsk('每年最多可以汇多少钱到海外？')">💰 年度购汇额度</button>
+      <button class="quick-btn" onclick="quickAsk('Wise和银行电汇相比，哪个手续费更低、更划算？')">⚖️ Wise vs 银行电汇对比</button>
+      <button class="quick-btn" onclick="quickAsk('汇款到澳大利亚一般需要几天到账？')">⏰ 汇款到账时间</button>
+      <button class="quick-btn" onclick="quickAsk('我要汇50000人民币到英国，用银行电汇需要多少手续费？')">🧮 手续费计算</button>
+      <button class="quick-btn" onclick="quickAsk('请查询一下当前美元兑人民币的汇率')">💱 查询美元汇率</button>
+      <button class="quick-btn" onclick="quickAsk('汇款打错账号了怎么办？能追回来吗？')">🆘 打错账号处理</button>
+      <button class="quick-btn" onclick="quickAsk('留学汇款需要提前申报外汇吗？')">📋 外汇申报要求</button>
+      <button class="quick-btn" onclick="quickAsk('墨尔本大学的学费如何缴纳？支持哪些支付方式？')" style="border-color:rgba(63,185,80,0.4);color:#3fb950">🌐 墨尔本大学学费支付（动态联网）</button>
+      <button class="quick-btn" onclick="quickAsk('UCL伦敦大学学院的国际学生学费缴纳指南')" style="border-color:rgba(63,185,80,0.4);color:#3fb950">🌐 UCL 学费缴纳指南（动态联网）</button>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>🔧 技术栈</h3>
+      <div class="tech-badges">
+        <span class="badge">LangChain</span>
+        <span class="badge">RAG</span>
+        <span class="badge">Qwen</span>
+        <span class="badge">FAISS</span>
+        <span class="badge">FastAPI</span>
+        <span class="badge">CrossEncoder</span>
+        <span class="badge">MiniLM</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat Area -->
+  <div class="chat-area">
+    <div class="messages" id="messages">
+      <!-- Welcome -->
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">🌏</div>
+        <h2>你好，我是留学通 AI 客服</h2>
+        <p>专注留学跨境支付咨询 · 覆盖银行电汇、第三方支付、外汇政策等场景<br />左侧点击常见问题，或直接输入你的问题 👇</p>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-wrapper">
+        <textarea
+          id="user-input"
+          placeholder="输入你的问题，如：银行电汇需要几天到账？"
+          rows="1"
+          onkeydown="handleKeydown(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()" title="发送 (Enter)">
+          ➤
+        </button>
+      </div>
+      <div class="input-hint">按 Enter 发送 · Shift+Enter 换行 · 由 Qwen + RAG 提供支持</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_BASE = '/api';
+  let isLoading = false;
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function handleKeydown(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  function quickAsk(text) {
+    const input = document.getElementById('user-input');
+    input.value = text;
+    autoResize(input);
+    sendMessage();
+  }
+
+  function hideWelcome() {
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.remove();
+  }
+
+  function appendMessage(role, content, meta = {}) {
+    hideWelcome();
+    const messages = document.getElementById('messages');
+
+    const msgEl = document.createElement('div');
+    msgEl.className = `message ${role}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = `avatar ${role}`;
+    avatar.textContent = role === 'user' ? '👤' : '🤖';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    if (role === 'bot' && meta.intent) {
+      const tag = document.createElement('div');
+      tag.className = 'intent-tag';
+      tag.innerHTML = `<span>🎯</span> ${meta.intent}`;
+      if (meta.intent_method === 'rule') tag.innerHTML += ' <span style="opacity:0.6;font-size:10px">(规则识别)</span>';
+      if (meta.intent_method === 'llm') tag.innerHTML += ' <span style="opacity:0.6;font-size:10px">(LLM识别)</span>';
+      bubble.appendChild(tag);
+    }
+
+    const textEl = document.createElement('div');
+    textEl.style.whiteSpace = 'pre-wrap';
+    textEl.textContent = content;
+    bubble.appendChild(textEl);
+
+    // Steps (collapsible)
+    if (role === 'bot' && meta.steps && meta.steps.length > 0) {
+      const stepsPanel = document.createElement('div');
+      stepsPanel.className = 'steps-panel';
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = `推理步骤 (${meta.steps.length} 步)`;
+      details.appendChild(summary);
+      meta.steps.forEach(step => {
+        const item = document.createElement('div');
+        item.className = 'step-item';
+        item.innerHTML = `
+          <div class="step-tool">🔧 ${step.tool}</div>
+          <div class="step-input">输入：${step.input}</div>
+          <div class="step-output">结果：${step.output}</div>
+        `;
+        details.appendChild(item);
+      });
+      stepsPanel.appendChild(details);
+      bubble.appendChild(stepsPanel);
+    }
+
+    // Sources
+    if (role === 'bot' && meta.sources && meta.sources.length > 0) {
+      const sourcesPanel = document.createElement('div');
+      sourcesPanel.className = 'sources-panel';
+      const title = document.createElement('div');
+      title.className = 'sources-title';
+      title.innerHTML = `<span>📎</span> 参考来源`;
+      sourcesPanel.appendChild(title);
+      meta.sources.slice(0, 3).forEach(src => {
+        const item = document.createElement('div');
+        item.className = 'source-item';
+        item.innerHTML = `
+          <div class="source-name">📄 ${src.filename} (相关度: ${src.score})</div>
+          <div class="source-preview">${src.content_preview}</div>
+        `;
+        sourcesPanel.appendChild(item);
+      });
+      bubble.appendChild(sourcesPanel);
+    }
+
+    msgEl.appendChild(avatar);
+    msgEl.appendChild(bubble);
+    messages.appendChild(msgEl);
+    messages.scrollTop = messages.scrollHeight;
+    return msgEl;
+  }
+
+  function showTyping() {
+    hideWelcome();
+    const messages = document.getElementById('messages');
+    const row = document.createElement('div');
+    row.className = 'message bot';
+    row.id = 'typing-indicator';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar bot';
+    avatar.textContent = '🤖';
+
+    const typing = document.createElement('div');
+    typing.className = 'typing';
+    for (let i = 0; i < 3; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'typing-dot';
+      typing.appendChild(dot);
+    }
+    row.appendChild(avatar);
+    row.appendChild(typing);
+    messages.appendChild(row);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+  }
+
+  async function sendMessage() {
+    if (isLoading) return;
+    const input = document.getElementById('user-input');
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+    isLoading = true;
+    document.getElementById('send-btn').disabled = true;
+
+    appendMessage('user', text);
+    showTyping();
+
+    try {
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      });
+
+      removeTyping();
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: '网络错误' }));
+        const el = appendMessage('bot', `❌ 请求失败：${err.detail || res.statusText}`);
+        el.querySelector('.bubble').classList.add('error-bubble');
+      } else {
+        const data = await res.json();
+        appendMessage('bot', data.answer, {
+          intent: data.intent,
+          intent_method: data.intent_method,
+          steps: data.steps,
+          sources: data.sources,
+        });
+      }
+    } catch (e) {
+      removeTyping();
+      const el = appendMessage('bot', `❌ 连接失败，请确认服务已启动（uvicorn api.main:app --reload）`);
+      el.querySelector('.bubble').classList.add('error-bubble');
+    } finally {
+      isLoading = false;
+      document.getElementById('send-btn').disabled = false;
+      input.focus();
+    }
+  }
+
+  async function clearHistory() {
+    if (!confirm('确定清空对话历史吗？')) return;
+    try {
+      await fetch(`${API_BASE}/chat/history`, { method: 'DELETE' });
+    } catch (e) {}
+    document.getElementById('messages').innerHTML = `
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">🌏</div>
+        <h2>你好，我是留学通 AI 客服</h2>
+        <p>专注留学跨境支付咨询 · 覆盖银行电汇、第三方支付、外汇政策等场景<br />左侧点击常见问题，或直接输入你的问题 👇</p>
+      </div>
+    `;
+  }
+
+  async function buildKB() {
+    if (!confirm('重建知识库需要一些时间（约1-2分钟），确定继续吗？')) return;
+    const btn = document.querySelector('.header-btn:last-child');
+    btn.textContent = '⏳ 重建中...';
+    btn.disabled = true;
+    try {
+      const res = await fetch(`${API_BASE}/ingest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(`✅ 知识库重建成功！\n文档数：${data.doc_count}\n向量块数：${data.chunk_count}`);
+      } else {
+        alert(`❌ 重建失败：${data.message}`);
+      }
+    } catch (e) {
+      alert('❌ 请求失败，请检查服务是否正常运行');
+    } finally {
+      btn.textContent = '🔄 重建知识库';
+      btn.disabled = false;
+    }
+  }
+
+  // Check health on load
+  (async function checkHealth() {
+    try {
+      const res = await fetch(`${API_BASE}/health`);
+      const data = await res.json();
+      const dot = document.getElementById('status-dot');
+      if (data.status === 'healthy' && data.kb_size > 0) {
+        dot.style.background = '#3fb950';
+        dot.title = `系统就绪 · 知识库 ${data.kb_size} 个向量`;
+      } else {
+        dot.style.background = '#d29922';
+        dot.title = '知识库未就绪，请重建';
+      }
+    } catch {
+      document.getElementById('status-dot').style.background = '#f85149';
+      document.getElementById('status-dot').title = '服务未连接';
+    }
+  })();
+</script>
+</body>
+</html>
